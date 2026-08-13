@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OZAX 3D MARKET | Stok & Finans Yönetimi</title>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    
+    <style>
+        :root {
+            --bg-dark: #0a0b0e;
+            --bg-panel: #141721;
+            --primary: #00f0ff;
+            --primary-hover: #00bcd4;
+            --accent-pink: #ff2a8d;
+            --text-main: #e0e6ed;
+            --text-muted: #8b99a6;
+            --success: #2ecc71;
+            --danger: #ff2a8d;
+            --border: #212636;
+        }
+
+        * { box-sizing: border-box; }
+        
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #loginOverlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, #141721 0%, #0a0b0e 100%);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 9999; transition: opacity 0.3s ease; padding: 20px;
+        }
+        .login-box {
+            background-color: var(--bg-panel); padding: 35px 30px;
+            border-radius: 16px; width: 100%; max-width: 400px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.8), 0 0 25px rgba(255, 42, 141, 0.15);
+            border: 1px solid rgba(0, 240, 255, 0.2); text-align: center;
+        }
+        .login-box h2 {
+            margin: 0 0 8px 0; color: var(--primary); letter-spacing: 1.5px; font-size: 28px;
+            text-shadow: 0 0 12px rgba(0, 240, 255, 0.5);
+        }
+        .login-neon-subtitle { 
+            color: var(--accent-pink); font-size: 16px; margin-bottom: 25px; font-weight: 700; 
+            letter-spacing: 0.8px; text-shadow: 0 0 10px rgba(255, 42, 141, 0.7), 0 0 20px rgba(255, 42, 141, 0.4); 
+        }
+        .input-group { margin-bottom: 20px; text-align: left; }
+        .input-group label { display: block; font-size: 13px; margin-bottom: 8px; color: var(--text-muted); }
+        .input-group input {
+            width: 100%; padding: 12px; background-color: var(--bg-dark);
+            border: 1px solid var(--border); color: var(--text-main); border-radius: 8px;
+            outline: none; font-size: 16px; transition: all 0.3s;
+        }
+        .input-group input:focus { border-color: var(--primary); box-shadow: 0 0 10px rgba(0, 240, 255, 0.3); }
+        
+        button { transition: transform 0.1s ease, background-color 0.2s ease, box-shadow 0.2s ease; cursor: pointer; }
+        button:active { transform: scale(0.96); }
+
+        .btn-login {
+            width: 100%; padding: 14px; background: linear-gradient(135deg, var(--accent-pink), #d91b72);
+            color: #fff; border: none; border-radius: 8px; font-size: 15px; font-weight: bold;
+            box-shadow: 0 4px 15px rgba(255, 42, 141, 0.4);
+        }
+        .btn-login:hover { background: linear-gradient(135deg, #ff479f, var(--accent-pink)); box-shadow: 0 6px 20px rgba(255, 42, 141, 0.6); }
+
+        .android-guide-box {
+            margin-top: 15px; font-size: 12px; color: var(--text-muted);
+            border-top: 1px dashed var(--border); padding-top: 12px;
+        }
+        .android-guide-box span { color: var(--primary); cursor: pointer; text-decoration: underline; font-weight: bold; }
+
+        #mainApp { display: none; padding: 20px; max-width: 1300px; margin: auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; border-bottom: 1px solid var(--border); padding-bottom: 15px; flex-wrap: wrap; gap: 10px;}
+        .header h1 { margin: 0; font-size: 24px; color: var(--primary); text-shadow: 0 0 10px rgba(0, 240, 255, 0.3); }
+        
+        .grid-container { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+        @media(max-width: 992px) { .grid-container { grid-template-columns: 1fr; } }
+        
+        .panel { background-color: var(--bg-panel); padding: 20px; border-radius: 12px; border: 1px solid var(--border); box-shadow: 0 4px 15px rgba(0,0,0,0.2); margin-bottom: 20px;}
+        .panel h3 { margin-top: 0; margin-bottom: 15px; font-size: 16px; border-bottom: 1px dashed var(--border); padding-bottom: 8px; color: #fff; display: flex; justify-content: space-between; align-items: center;}
+
+        .kasa-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 10px; }
+        .kasa-box { background-color: var(--bg-dark); padding: 15px; border-radius: 8px; border: 1px solid var(--border); text-align: center; }
+        .kasa-box span { display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 6px; }
+        .kasa-box strong { display: block; font-size: 20px; color: var(--success); }
+        
+        .kasa-footer { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+        .btn-reset-mini { background: transparent; color: var(--danger); border: 1px solid var(--danger); padding: 4px 8px; border-radius: 4px; font-size: 11px; transition: 0.2s; }
+        .btn-reset-mini:hover { background: var(--danger); color: #fff; }
+        .btn-history-mini { background: transparent; color: var(--primary); border: 1px solid var(--primary); padding: 4px 8px; border-radius: 4px; font-size: 11px; transition: 0.2s; }
+        .btn-history-mini:hover { background: var(--primary); color: #0a0b0e; }
+
+        .form-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; align-items: end; }
+        .form-group { display: flex; flex-direction: column; }
+        .form-group label { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+        .form-group input { padding: 10px; background: var(--bg-dark); border: 1px solid var(--border); color: #fff; border-radius: 6px; font-size: 14px; outline: none; }
+        .btn-add { background-color: var(--primary); color: #0a0b0e; border: none; padding: 10px; border-radius: 6px; font-weight: bold; height: 41px; transition: 0.2s; width: 100%;}
+        .btn-add:hover { background-color: var(--primary-hover); }
+
+        .table-responsive { width: 100%; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 5px; font-size: 13px; white-space: nowrap; }
+        th, td { padding: 12px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+        th { color: var(--text-muted); font-weight: 500; }
+        .btn-sm { padding: 6px 10px; border: none; border-radius: 4px; font-weight: bold; font-size: 11px; color: #fff; }
+        .btn-sell { background-color: var(--success); margin-right: 4px; }
+        .btn-del { background-color: var(--danger); }
+        
+        .invoice-list { max-height: 380px; overflow-y: auto; }
+        .invoice-item { background: var(--bg-dark); border: 1px solid var(--border); padding: 10px; border-radius: 6px; margin-bottom: 8px; cursor: pointer; transition: 0.2s;}
+        .invoice-item:hover { border-color: var(--primary); }
+        .inv-header { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 4px; }
+        .inv-body { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: bold; }
+        .inv-total { color: var(--success); }
+
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(10, 11, 14, 0.85); backdrop-filter: blur(8px);
+            display: none; justify-content: center; align-items: center; z-index: 10000; padding: 15px;
+        }
+        .modal-box {
+            background-color: var(--bg-panel); padding: 25px; border-radius: 12px;
+            width: 100%; max-width: 340px; border: 1px solid var(--border); text-align: center;
+        }
+        .modal-box h3 { margin-top: 0; color: var(--primary); margin-bottom: 12px; border: none; padding: 0;}
+        .modal-box input {
+            width: 100%; padding: 10px; background: var(--bg-dark); border: 1px solid var(--border);
+            color: #fff; border-radius: 6px; margin-bottom: 15px; outline: none; font-size: 14px;
+        }
+        .modal-buttons { display: flex; gap: 10px; }
+        .modal-buttons button { flex: 1; padding: 10px; border: none; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 13px; }
+        .btn-confirm { background-color: var(--success); color: #fff; }
+        .btn-cancel { background-color: var(--danger); color: #fff; }
+
+        .history-container { max-height: 250px; overflow-y: auto; text-align: left; margin-bottom: 15px; }
+        .history-row { background: var(--bg-dark); padding: 8px 10px; border-radius: 6px; margin-bottom: 6px; font-size: 12px; display: flex; justify-content: space-between; border: 1px solid var(--border); }
+
+        @media print {
+            body * { visibility: hidden; }
+            #printArea, #printArea * { visibility: visible; }
+            #printArea { 
+                position: absolute; left: 0; top: 0; width: 100%; 
+                background: #fff; color: #000; padding: 20px; font-family: Arial, sans-serif;
+            }
+            @page { size: auto; margin: 0mm; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loginOverlay">
+        <div class="login-box">
+            <h2>OZAX 3D MARKET</h2>
+            <div class="login-neon-subtitle">Sistem Yönetim Paneli</div>
+            
+            <div class="input-group">
+                <label>Kullanıcı Adı</label>
+                <input type="text" id="username" autocomplete="off" autocapitalize="none">
+            </div>
+            <div class="input-group">
+                <label>Parola</label>
+                <input type="password" id="password" autocomplete="off">
+            </div>
+            <button class="btn-login" onclick="checkLogin()">Sisteme Giriş Yap</button>
+            <p id="errorMsg" style="color: var(--accent-pink); display: none; margin-top: 15px; font-size: 13px; font-weight: bold;">Hatalı kullanıcı adı veya parola!</p>
+
+            <div class="android-guide-box">
+                Android Telefonlarda Kullanım:<br>Tarayıcı menüsünden (üç nokta) <span onclick="alert('Tarayıcınızın menüsünden \'Ana Ekrana Ekle\' veya \'Uygulama Yükle\' seçeneğini seçerek tek dokunuşla telefonunuza uygulama gibi kurabilirsiniz!')">"Ana Ekrana Ekle"</span> seçeneğini seçebilirsiniz.
+            </div>
+        </div>
+    </div>
+
+    <div id="modalOverlay" class="modal-overlay">
+        <div class="modal-box">
+            <h3>Müşteri Bilgisi</h3>
+            <p style="font-size: 12px; color: var(--text-muted); margin-top: -5px;">Satış yapılacak kişinin adını girin:</p>
+            <input type="text" id="musteriAdi" placeholder="Ad Soyad / Firma">
+            <div class="modal-buttons">
+                <button class="btn-cancel" onclick="satisIptalEt()">İptal</button>
+                <button class="btn-confirm" onclick="satisOnayla()">Onayla</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="resetModalOverlay" class="modal-overlay">
+        <div class="modal-box">
+            <h3>Kasa Sıfırlama</h3>
+            <p style="font-size: 12px; color: var(--text-muted); margin-top: -5px;">Bütün kasayı sıfırlamak için parola girin:</p>
+            <input type="password" id="resetPasswordInput" placeholder="Parola">
+            <div class="modal-buttons">
+                <button class="btn-cancel" onclick="resetIptalEt()">İptal</button>
+                <button class="btn-confirm" onclick="resetOnayla()">Onayla</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="historyModalOverlay" class="modal-overlay">
+        <div class="modal-box" style="max-width: 400px;">
+            <h3>Geçmiş Kasa Raporları</h3>
+            <p style="font-size: 12px; color: var(--text-muted); margin-top: -5px;">Kaydedilmiş eski dönem kasa toplamları:</p>
+            <div class="history-container" id="historyListContainer"></div>
+            <button class="btn-cancel" style="width: 100%; padding: 10px;" onclick="historyKapat()">Kapat</button>
+        </div>
+    </div>
+
+    <div id="historyAuthModalOverlay" class="modal-overlay">
+        <div class="modal-box">
+            <h3>Yetki Kontrolü</h3>
+            <p style="font-size: 12px; color: var(--text-muted); margin-top: -5px;">Geçmiş kasaları görmek için parola girin:</p>
+            <input type="password" id="historyAuthInput" placeholder="Parola">
+            <div class="modal-buttons">
+                <button class="btn-cancel" onclick="historyAuthIptal()">İptal</button>
+                <button class="btn-confirm" onclick="historyAuthOnayla()">Onayla</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="mainApp">
+        <div class="header">
+            <h1>OZAX 3D MARKET</h1>
+            <span style="color: var(--text-muted); font-size: 13px;">Stok & Finans Yönetim Sistemi</span>
+        </div>
+
+        <div class="panel">
+            <h3><span>Finansal Raporlar (Kasa)</span></h3>
+            <div class="kasa-grid">
+                <div class="kasa-box">
+                    <span>Haftalık Kasa</span>
+                    <strong id="kHaftalik">0.00 ₺</strong>
+                </div>
+                <div class="kasa-box">
+                    <span>Aylık Kasa</span>
+                    <strong id="kAylik">0.00 ₺</strong>
+                </div>
+                <div class="kasa-box">
+                    <span>Yıllık Kasa</span>
+                    <strong id="kYillik">0.00 ₺</strong>
+                </div>
+                <div class="kasa-box">
+                    <span>Toplam Kasa</span>
+                    <strong id="kToplam">0.00 ₺</strong>
+                </div>
+            </div>
+            <div class="kasa-footer">
+                <button class="btn-history-mini" onclick="historyAuthBaslat()">Geçmiş Kasalar</button>
+                <button class="btn-reset-mini" onclick="resetKasaBaslat()">Kasayı Sıfırla</button>
+            </div>
+        </div>
+
+        <div class="grid-container">
+            <div class="left-col">
+                <div class="panel">
+                    <h3>Mevcut Stok ve Ürünler</h3>
+                    <div class="table-responsive">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Ürün Adı</th>
+                                    <th>Filament Çeşidi</th>
+                                    <th>Renk</th>
+                                    <th>Adet</th>
+                                    <th>Maliyet</th>
+                                    <th>Satış Fiyatı</th>
+                                    <th>Net Kar</th>
+                                    <th>İşlem</th>
+                                </tr>
+                            </thead>
+                            <tbody id="urunListesi"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h3>Yeni Ürün Ekle</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Ürün Adı</label>
+                            <input type="text" id="uAd" placeholder="Örn: Filament">
+                        </div>
+                        <div class="form-group">
+                            <label>Filament Çeşidi</label>
+                            <input type="text" id="uFilament" placeholder="Örn: PLA, ABS...">
+                        </div>
+                        <div class="form-group">
+                            <label>Renk</label>
+                            <input type="text" id="uRenk" placeholder="Örn: Siyah">
+                        </div>
+                        <div class="form-group">
+                            <label>Adet</label>
+                            <input type="number" id="uAdet" placeholder="Adet">
+                        </div>
+                        <div class="form-group">
+                            <label>Maliyet (₺)</label>
+                            <input type="number" id="uMaliyet" placeholder="0.00">
+                        </div>
+                        <div class="form-group">
+                            <label>Fiyat (₺)</label>
+                            <input type="number" id="uFiyat" placeholder="0.00">
+                        </div>
+                        <div class="form-group">
+                            <button class="btn-add" onclick="urunEkle()">Ekle</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="right-col">
+                <div class="panel">
+                    <h3>Son Kesilen Faturalar</h3>
+                    <p style="font-size: 11px; color: var(--text-muted); margin-top: -8px;">Yazdırmak için üzerine dokunun.</p>
+                    <div class="invoice-list" id="faturaListesi"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="printArea" style="display: none;">
+        <div style="text-align: center; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 15px;">
+            <h1 style="margin: 0; font-size: 24px; font-weight: bold; color: #000;">OZAX 3D TEKNO MARKET</h1>
+            <p style="margin: 4px 0 0 0; font-size: 12px; color: #444;">Satış Fişi / Fatura Belgesi</p>
+        </div>
+        <div style="font-size: 13px; margin-bottom: 12px; line-height: 1.5;">
+            <p style="margin: 3px 0;"><strong>Fatura No:</strong> <span id="pInvNo"></span></p>
+            <p style="margin: 3px 0;"><strong>Tarih:</strong> <span id="pInvDate"></span></p>
+            <p style="margin: 3px 0;"><strong>Satış Yapılan Kişi:</strong> <span id="pMusteri"></span></p>
+        </div>
+        <hr style="border: 0; border-top: 1px solid #aaa; margin: 12px 0;">
+        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; margin-top: 8px;">
+            <thead>
+                <tr>
+                    <th style="border-bottom: 1px solid #000; padding: 6px 0; color: #000;">Ürün</th>
+                    <th style="border-bottom: 1px solid #000; padding: 6px 0; color: #000;">Çeşit / Renk</th>
+                    <th style="border-bottom: 1px solid #000; padding: 6px 0; text-align: center; color: #000;">Adet</th>
+                    <th style="border-bottom: 1px solid #000; padding: 6px 0; text-align: right; color: #000;">Fiyat</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td style="padding: 10px 0; border-bottom: 1px solid #ddd;" id="pInvItem"></td>
+                    <td style="padding: 10px 0; border-bottom: 1px solid #ddd;" id="pInvDetail"></td>
+                    <td style="padding: 10px 0; border-bottom: 1px solid #ddd; text-align: center;">1</td>
+                    <td style="padding: 10px 0; border-bottom: 1px solid #ddd; text-align: right;"><span id="pInvPrice"></span> ₺</td>
+                </tr>
+            </tbody>
+        </table>
+        <div style="margin-top: 25px; text-align: right;">
+            <h3 style="font-size: 16px; margin: 0; color: #000;">GENEL TOPLAM: <span id="pInvTotal"></span> ₺</h3>
+        </div>
+    </div>
+
+<script>
+    const firebaseConfig = {
+        databaseURL: "https://ozax-3d-market-default-rtdb.europe-west1.firebasedatabase.app/"
+    };
+    
+    if (!firebase.apps.length) {
+        firebase.initializeApp(firebaseConfig);
+    }
+    const db = firebase.database();
+
+    const ADMIN_USER = "OZAN";
+    const ADMIN_PASS = "nazosimsek0221";
+
+    function checkLogin() {
+        let u = document.getElementById("username").value.trim();
+        let p = document.getElementById("password").value.trim();
+        
+        if(u.toUpperCase() === ADMIN_USER && p === ADMIN_PASS) {
+            let loginOverlay = document.getElementById("loginOverlay");
+            loginOverlay.style.opacity = "0";
+            setTimeout(() => { loginOverlay.style.display = "none"; }, 300);
+            document.getElementById("mainApp").style.display = "block";
+            verileriDinle();
+        } else {
+            let err = document.getElementById("errorMsg");
+            err.style.display = "block";
+        }
+    }
+
+    let globalData = {
+        urunler: [],
+        faturalar: [],
+        kasa: { haftalik: 0, aylik: 0, yillik: 0, toplam: 0 },
+        gecmisKasalar: [],
+        sonKontrolTarihi: ""
+    };
+    let aktifSatisIndex = null;
+
+    async function internetZamaniKontrolet(serverData) {
+        try {
+            let response = await fetch('https://worldtimeapi.org/api/timezone/Europe/Istanbul');
+            let data = await response.json();
+            let netDate = new Date(data.datetime);
+            
+            let simdikiYil = netDate.getFullYear();
+            let simdikiAy = netDate.getMonth();
+            let simdikiHafta = getWeekNumber(netDate);
+            
+            let kaydedilenTarihStr = serverData.sonKontrolTarihi || "";
+            let bugunStr = netDate.toDateString();
+
+            if (kaydedilenTarihStr !== bugunStr) {
+                let eskiTarih = kaydedilenTarihStr ? new Date(kaydedilenTarihStr) : netDate;
+                let eskiAy = eskiTarih.getMonth();
+                let eskiYil = eskiTarih.getFullYear();
+                let eskiHafta = getWeekNumber(eskiTarih);
+
+                if (eskiAy !== simdikiAy || eskiYil !== simdikiYil || eskiHafta !== simdikiHafta) {
+                    if (serverData.kasa.haftalik > 0 || serverData.kasa.aylik > 0) {
+                        if (!serverData.gecmisKasalar) serverData.gecmisKasalar = [];
+                        serverData.gecmisKasalar.unshift({
+                            donem: `Dönem Arşivi (${eskiTarih.toLocaleDateString('tr-TR')})`,
+                            haftalik: serverData.kasa.haftalik,
+                            aylik: serverData.kasa.aylik,
+                            yillik: serverData.kasa.yillik,
+                            toplam: serverData.kasa.toplam
+                        });
+                    }
+                    if (eskiHafta !== simdikiHafta) serverData.kasa.haftalik = 0;
+                    if (eskiAy !== simdikiAy) serverData.kasa.aylik = 0;
+                    if (eskiYil !== simdikiYil) serverData.kasa.yillik = 0;
+                }
+                serverData.sonKontrolTarihi = bugunStr;
+                db.ref("ozax_data").set(serverData);
+            }
+        } catch (e) {}
+    }
+
+    function getWeekNumber(d) {
+        d = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+        d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay()||7));
+        let yearStart = new Date(Date.UTC(d.getUTCFullYear(),0,1));
+        return Math.ceil((((d - yearStart) / 86400000) + 1)/7);
+    }
+
+    function verileriDinle() {
+        db.ref("ozax_data").on("value", async (snapshot) => {
+            let data = snapshot.val();
+            if (data) {
+                globalData.urunler = data.urunler || [];
+                globalData.faturalar = data.faturalar || [];
+                globalData.kasa = data.kasa || { haftalik: 0, aylik: 0, yillik: 0, toplam: 0 };
+                globalData.gecmisKasalar = data.gecmisKasalar || [];
+                globalData.sonKontrolTarihi = data.sonKontrolTarihi || "";
+                
+                await internetZamaniKontrolet(data);
+            } else {
+                verileriKaydetFirebase();
+            }
+            ekraniGuncelle();
+        });
+    }
+
+    function verileriKaydetFirebase() {
+        db.ref("ozax_data").set(globalData);
+    }
+
+    function urunEkle() {
+        let ad = document.getElementById("uAd").value.trim();
+        let filament = document.getElementById("uFilament").value.trim() || "Standart";
+        let renk = document.getElementById("uRenk").value.trim() || "Belirtilmemiş";
+        let adet = parseInt(document.getElementById("uAdet").value);
+        let maliyet = parseFloat(document.getElementById("uMaliyet").value);
+        let fiyat = parseFloat(document.getElementById("uFiyat").value);
+
+        if(ad && !isNaN(adet) && !isNaN(maliyet) && !isNaN(fiyat)) {
+            globalData.urunler.push({ ad: ad, filament: filament, renk: renk, adet: adet, maliyet: maliyet, fiyat: fiyat, kar: (fiyat - maliyet) });
+            document.getElementById("uAd").value = ""; 
+            document.getElementById("uFilament").value = "";
+            document.getElementById("uRenk").value = ""; 
+            document.getElementById("uAdet").value = "";
+            document.getElementById("uMaliyet").value = ""; 
+            document.getElementById("uFiyat").value = "";
+            verileriKaydetFirebase();
+        } else {
+            alert("Lütfen alanları eksiksiz doldurun.");
+        }
+    }
+
+    function satisBaslat(index) {
+        if(globalData.urunler[index].adet > 0) {
+            aktifSatisIndex = index;
+            document.getElementById("musteriAdi").value = "";
+            document.getElementById("modalOverlay").style.display = "flex";
+            document.getElementById("musteriAdi").focus();
+        } else {
+            alert("Bu ürünün stoğu tükenmiş!");
+        }
+    }
+
+    function satisIptalEt() {
+        aktifSatisIndex = null;
+        document.getElementById("modalOverlay").style.display = "none";
+    }
+
+    function satisOnayla() {
+        let musteri = document.getElementById("musteriAdi").value.trim();
+        if(!musteri) {
+            alert("Lütfen müşteri adını girin.");
+            return;
+        }
+
+        let index = aktifSatisIndex;
+        globalData.urunler[index].adet -= 1;
+        let kazanilanKar = globalData.urunler[index].kar;
+        
+        globalData.kasa.haftalik += kazanilanKar; 
+        globalData.kasa.aylik += kazanilanKar;
+        globalData.kasa.yillik += kazanilanKar; 
+        globalData.kasa.toplam += kazanilanKar;
+        
+        let faturaNo = "OZX-" + Math.floor(100000 + Math.random() * 900000);
+        let tarih = new Date().toLocaleString('tr-TR');
+        
+        globalData.faturalar.unshift({
+            no: faturaNo,
+            tarih: tarih,
+            musteri: musteri,
+            urunAdi: globalData.urunler[index].ad,
+            filament: globalData.urunler[index].filament || "Standart",
+            renk: globalData.urunler[index].renk,
+            fiyat: globalData.urunler[index].fiyat
+        });
+
+        if(globalData.faturalar.length > 30) globalData.faturalar.pop();
+
+        document.getElementById("modalOverlay").style.display = "none";
+        aktifSatisIndex = null;
+        verileriKaydetFirebase();
+    }
+
+    function urunSil(index) {
+        if(confirm("Bu ürünü silmek istediğinize emin misiniz?")) {
+            globalData.urunler.splice(index, 1);
+            verileriKaydetFirebase();
+        }
+    }
+
+    function resetKasaBaslat() {
+        document.getElementById("resetPasswordInput").value = "";
+        document.getElementById("resetModalOverlay").style.display = "flex";
+        document.getElementById("resetPasswordInput").focus();
+    }
+
+    function resetIptalEt() {
+        document.getElementById("resetModalOverlay").style.display = "none";
+    }
+
+    function resetOnayla() {
+        let girilenSifre = document.getElementById("resetPasswordInput").value.trim();
+        if(girilenSifre === ADMIN_PASS) {
+            if(globalData.kasa.toplam > 0) {
+                if(!globalData.gecmisKasalar) globalData.gecmisKasalar = [];
+                globalData.gecmisKasalar.unshift({
+                    donem: `Manuel Sıfırlama (${new Date().toLocaleDateString('tr-TR')})`,
+                    haftalik: globalData.kasa.haftalik,
+                    aylik: globalData.kasa.aylik,
+                    yillik: globalData.kasa.yillik,
+                    toplam: globalData.kasa.toplam
+                });
+            }
+            globalData.kasa = { haftalik: 0, aylik: 0, yillik: 0, toplam: 0 };
+            verileriKaydetFirebase();
+            document.getElementById("resetModalOverlay").style.display = "none";
+            alert("Bütün kasa verileri başarıyla sıfırlandı.");
+        } else {
+            alert("Hatalı parola!");
+        }
+    }
+
+    function historyAuthBaslat() {
+        document.getElementById("historyAuthInput").value = "";
+        document.getElementById("historyAuthModalOverlay").style.display = "flex";
+        document.getElementById("historyAuthInput").focus();
+    }
+
+    function historyAuthIptal() {
+        document.getElementById("historyAuthModalOverlay").style.display = "none";
+    }
+
+    function historyAuthOnayla() {
+        let girilenSifre = document.getElementById("historyAuthInput").value.trim();
+        if(girilenSifre === ADMIN_PASS) {
+            document.getElementById("historyAuthModalOverlay").style.display = "none";
+            gecmisKasalarGoster();
+        } else {
+            alert("Hatalı parola!");
+        }
+    }
+
+    function gecmisKasalarGoster() {
+        let container = document.getElementById("historyListContainer");
+        container.innerHTML = "";
+        if(!globalData.gecmisKasalar || globalData.gecmisKasalar.length === 0) {
+            container.innerHTML = `<p style="text-align: center; color: var(--text-muted); font-size: 12px;">Henüz geçmiş dönem verisi bulunmuyor.</p>`;
+        } else {
+            globalData.gecmisKasalar.forEach(k => {
+                container.innerHTML += `
+                    <div class="history-row">
+                        <div>
+                            <strong>${k.donem}</strong><br>
+                            <span style="color: var(--text-muted);">Hafta: ${k.haftalik.toFixed(2)}₺ | Ay: ${k.aylik.toFixed(2)}₺</span>
+                        </div>
+                        <div style="text-align: right;">
+                            <span style="color: var(--success); font-weight: bold;">Top: ${k.toplam.toFixed(2)}₺</span>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+        document.getElementById("historyModalOverlay").style.display = "flex";
+    }
+
+    function historyKapat() {
+        document.getElementById("historyModalOverlay").style.display = "none";
+    }
+
+    function faturaYazdir(fNo, fTarih, fMusteri, fUrun, fFilament, fRenk, fTutar) {
+        document.getElementById("printArea").style.display = "block";
+        document.getElementById("pInvNo").innerText = fNo;
+        document.getElementById("pInvDate").innerText = fTarih;
+        document.getElementById("pMusteri").innerText = fMusteri;
+        document.getElementById("pInvItem").innerText = fUrun;
+        document.getElementById("pInvDetail").innerText = fFilament + " / " + fRenk;
+        document.getElementById("pInvPrice").innerText = fTutar.toFixed(2);
+        document.getElementById("pInvTotal").innerText = fTutar.toFixed(2);
+
+        window.print();
+        document.getElementById("printArea").style.display = "none";
+    }
+
+    function ekraniGuncelle() {
+        document.getElementById("kHaftalik").innerText = globalData.kasa.haftalik.toFixed(2) + " ₺";
+        document.getElementById("kAylik").innerText = globalData.kasa.aylik.toFixed(2) + " ₺";
+        document.getElementById("kYillik").innerText = globalData.kasa.yillik.toFixed(2) + " ₺";
+        document.getElementById("kToplam").innerText = globalData.kasa.toplam.toFixed(2) + " ₺";
+
+        let tbody = document.getElementById("urunListesi");
+        tbody.innerHTML = "";
+        globalData.urunler.forEach((u, i) => {
+            let filamentCesidi = u.filament || "Standart";
+            tbody.innerHTML += `
+                <tr>
+                    <td><strong>${u.ad}</strong></td>
+                    <td><span style="color: var(--primary); font-weight: bold;">${filamentCesidi}</span></td>
+                    <td>${u.renk || 'Belirtilmemiş'}</td>
+                    <td>${u.adet}</td>
+                    <td>${u.maliyet.toFixed(2)} ₺</td>
+                    <td>${u.fiyat.toFixed(2)} ₺</td>
+                    <td style="color: var(--success); font-weight: bold;">${u.kar.toFixed(2)} ₺</td>
+                    <td>
+                        <button class="btn-sm btn-sell" onclick="satisBaslat(${i})">Satış</button>
+                        <button class="btn-sm btn-del" onclick="urunSil(${i})">Sil</button>
+                    </td>
+                </tr>
+            `;
+        });
+
+        let flist = document.getElementById("faturaListesi");
+        flist.innerHTML = "";
+        globalData.faturalar.forEach(f => {
+            let fFilament = f.filament || "Standart";
+            flist.innerHTML += `
+                <div class="invoice-item" onclick="faturaYazdir('${f.no}', '${f.tarih}', '${f.musteri}', '${f.urunAdi}', '${fFilament}', '${f.renk || "Belirtilmemiş"}', ${f.fiyat})">
+                    <div class="inv-header">
+                        <span>#${f.no} - <strong>${f.musteri}</strong></span>
+                        <span>${f.tarih}</span>
+                    </div>
+                    <div class="inv-body">
+                        <span>${f.urunAdi} (${fFilament} - ${f.renk || "Belirtilmemiş"})</span>
+                        <span class="inv-total">${f.fiyat.toFixed(2)} ₺</span>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    document.getElementById("password").addEventListener("keypress", (e) => { if (e.key === "Enter") checkLogin(); });
+    document.getElementById("username").addEventListener("keypress", (e) => { if (e.key === "Enter") checkLogin(); });
+    document.getElementById("musteriAdi").addEventListener("keypress", (e) => { if (e.key === "Enter") satisOnayla(); });
+    document.getElementById("resetPasswordInput").addEventListener("keypress", (e) => { if (e.key === "Enter") resetOnayla(); });
+    document.getElementById("historyAuthInput").addEventListener("keypress", (e) => { if (e.key === "Enter") historyAuthOnayla(); });
+</script>
+</body>
+</html>
